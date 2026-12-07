@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loadConfig } from '../../src/config.js';
+import { loadConfig } from '../src/config.js';
 
 const validEnv = (over = {}) => ({
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',

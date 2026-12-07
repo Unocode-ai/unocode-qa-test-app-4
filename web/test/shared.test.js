@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { siteAuthOk, upstreamHeaders } from '../../lib/shared.js';
+import { siteAuthOk, upstreamHeaders } from '../lib/shared.js';
 
 const basic = (s) => 'Basic ' + Buffer.from(s).toString('base64');
 const env = { SITE_USERNAME: 'alice', SITE_PASSWORD: 'secret' };

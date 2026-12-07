@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextStatus, canCancel, pageWindow, validateShipment, RuleError } from '../../src/rules.js';
+import { nextStatus, canCancel, pageWindow, validateShipment, RuleError } from '../src/rules.js';
 
 function catchErr(fn) {
   try {

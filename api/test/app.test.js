@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { createApp } from '../../src/app.js';
+import { createApp } from '../src/app.js';
 
 const SECRET = 'test-secret';
 const baseConfig = {

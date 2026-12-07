@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quote, QuoteError } from '../../src/quote.js';
+import { quote, QuoteError } from '../src/quote.js';
 
 describe('quote', () => {
   it('[B1.1] zone A, 1 kg, no express, fuel 0 gives the base breakdown', () => {

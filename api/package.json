@@ -1,0 +1,7 @@
+{
+  "name": "fleetline-api",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js", "migrate": "node src/migrate.js" },
+  "dependencies": { "@grpc/grpc-js": "1.12.5", "@grpc/proto-loader": "0.7.13", "bcryptjs": "2.4.3", "express": "4.21.2", "ioredis": "5.4.2", "jsonwebtoken": "9.0.2", "pg": "8.13.1" }
+}

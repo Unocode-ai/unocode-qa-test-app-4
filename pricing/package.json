@@ -1,0 +1,7 @@
+{
+  "name": "fleetline-pricing",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": { "@grpc/grpc-js": "1.12.5", "@grpc/proto-loader": "0.7.13" }
+}

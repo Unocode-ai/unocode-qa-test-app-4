@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package fleetline.pricing;
+
+// Quotes the price of a shipment. See README "Pricing" for the rules.
+service Pricing {
+  rpc Quote (QuoteRequest) returns (QuoteReply);
+}
+
+message QuoteRequest {
+  string zone = 1;       // A, B or C
+  double weight_kg = 2;  // > 0 and <= 70
+  bool express = 3;
+}
+
+message QuoteReply {
+  double base = 1;
+  double weight_cost = 2;
+  double heavy_fee = 3;
+  double express_fee = 4;
+  double fuel_surcharge = 5;
+  double total = 6;
+}

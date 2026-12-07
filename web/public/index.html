@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleetline</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <p id="env-banner" class="env-banner" role="note" hidden></p>
+  <header class="top"><strong>Fleetline</strong><button id="signout" type="button" hidden>Sign out</button></header>
+
+  <main id="signin-view" class="card narrow">
+    <h1>Sign in</h1>
+    <form id="signin-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <p id="signin-error" class="error" role="alert" hidden></p>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+
+  <main id="app-view" class="layout" hidden>
+    <section class="card">
+      <div class="row">
+        <h1>Shipments</h1>
+        <label for="status-filter">Status</label>
+        <select id="status-filter">
+          <option value="">All</option>
+          <option value="created">Created</option>
+          <option value="picked_up">Picked up</option>
+          <option value="in_transit">In transit</option>
+          <option value="delivered">Delivered</option>
+          <option value="canceled">Cancelled</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>Reference</th><th>Recipient</th><th>Zone</th><th>Weight</th><th>Price</th><th>Status</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" hidden>No shipments.</p>
+      <p id="list-message" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Book a shipment</h2>
+      <form id="book-form">
+        <label for="reference">Reference</label><input id="reference" required>
+        <label for="recipient">Recipient</label><input id="recipient" required>
+        <label for="zone">Zone</label>
+        <select id="zone"><option>A</option><option>B</option><option>C</option></select>
+        <label for="weight">Weight (kg)</label><input id="weight" type="number" step="0.1" min="0.1" max="70" required>
+        <label class="check"><input id="express" type="checkbox"> Express</label>
+        <button type="submit">Book shipment</button>
+      </form>
+      <p id="book-message" role="status"></p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

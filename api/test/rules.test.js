@@ -109,3 +109,36 @@ describe('validateShipment', () => {
     expect(validateShipment({ ...valid, weightKg: 0.01 }).weightKg).toBe(0.01);
   });
 });
+
+describe('rules edge cases (T3)', () => {
+  it('[B3.1] pageWindow with undefined page and limit does not throw and defaults limit to 20', () => {
+    expect(catchErr(() => pageWindow(undefined, undefined))).toBeUndefined();
+    expect(pageWindow(undefined, undefined).limit).toBe(20);
+  });
+
+  it.each([1, 50])('[B3.2] pageWindow accepts limit %i', (l) => {
+    expect(pageWindow(1, l).limit).toBe(l);
+  });
+
+  it.each([1.5, 'abc'])('[B3.3] pageWindow rejects limit %j with 400 invalid_limit', (l) => {
+    expectRule(() => pageWindow(1, l), 400, 'invalid_limit');
+  });
+
+  it('[B3.4] [characterisation] validateShipment(undefined) throws 400 invalid_reference, not a TypeError', () => {
+    expectRule(() => validateShipment(undefined), 400, 'invalid_reference');
+  });
+
+  it('[B3.6] [characterisation] validateShipment coerces numeric string weight to a number', () => {
+    const r = validateShipment({ ...valid, weightKg: '5' });
+    expect(r.weightKg).toBe(5);
+    expect(typeof r.weightKg).toBe('number');
+  });
+
+  it('[B3.6] [characterisation] validateShipment rejects non-numeric weight abc with invalid_weight', () => {
+    expectRule(() => validateShipment({ ...valid, weightKg: 'abc' }), 400, 'invalid_weight');
+  });
+
+  it('[B3.7] nextStatus(undefined) throws 409 cannot_advance', () => {
+    expectRule(() => nextStatus(undefined), 409, 'cannot_advance');
+  });
+});

@@ -496,3 +496,182 @@ describe('app: get by id', () => {
     expect(r.body).toEqual({ error: 'not_found' });
   });
 });
+
+/** Fully injectable app for the route-level / redis / error-path tests. */
+async function setupFull({ pool, redis, pricing, config = {} }) {
+  const p = pool ?? { async query() { return { rows: [] }; } };
+  const r = redis ?? { async incr() { return 1; }, async expire() {} };
+  const q = pricing ?? { async quote() { return { total: 1 }; } };
+  const app = createApp({ pool: p, redis: r, pricing: q, config: { ...baseConfig, ...config }, notify: async () => {} });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  servers.push(server);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const token = jwt.sign({ sub: 7 }, SECRET);
+  async function call(method, path, { authHeader, body } = {}) {
+    const h = {};
+    if (authHeader !== undefined) h.authorization = authHeader;
+    else h.authorization = `Bearer ${token}`;
+    if (body !== undefined) h['content-type'] = 'application/json';
+    const res = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    let json;
+    try { json = JSON.parse(text); } catch { json = undefined; }
+    return { status: res.status, body: json };
+  }
+  return { call, token };
+}
+
+describe('app: route validation, paging, errors, rate-limit key', () => {
+  it('[B2.1] [characterisation] POST /shipments with an empty reference returns 400 invalid_reference without pricing or insert', async () => {
+    const { call, calls } = await setup();
+    const r = await call('POST', '/shipments', { body: { ...validBody, reference: '' } });
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_reference' });
+    expect(calls.quote).toHaveLength(0);
+    expect(calls.queries.some((q) => /insert into shipments/.test(q.sql))).toBe(false);
+  });
+
+  it('[B2.1] [characterisation] a whitespace-only reference is also rejected as invalid_reference', async () => {
+    const { call, calls } = await setup();
+    const r = await call('POST', '/shipments', { body: { ...validBody, reference: '   ' } });
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_reference' });
+    expect(calls.quote).toHaveLength(0);
+  });
+
+  it("[B2.2] POST /shipments with zone 'D' returns 400 invalid_zone", async () => {
+    const { call, calls } = await setup();
+    const r = await call('POST', '/shipments', { body: { ...validBody, zone: 'D' } });
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_zone' });
+    expect(calls.quote).toHaveLength(0);
+  });
+
+  it('[B2.2] POST /shipments with weightKg 70.01 returns 400 invalid_weight', async () => {
+    const { call, calls } = await setup();
+    const r = await call('POST', '/shipments', { body: { ...validBody, weightKg: 70.01 } });
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_weight' });
+    expect(calls.quote).toHaveLength(0);
+  });
+
+  it('[B2.2] weightKg 70 (the maximum) is accepted and 0 is rejected', async () => {
+    const { call, calls } = await setup();
+    const ok = await call('POST', '/shipments', { body: { ...validBody, weightKg: 70 } });
+    expect(ok.status).toBe(201);
+    expect(calls.quote[0].weightKg).toBe(70);
+    const zero = await call('POST', '/shipments', { body: { ...validBody, weightKg: 0 } });
+    expect(zero.status).toBe(400);
+    expect(zero.body).toEqual({ error: 'invalid_weight' });
+  });
+
+  it('[B2.3] GET /shipments?page=0 returns 400 invalid_page without querying the db', async () => {
+    const { call, calls } = await setup();
+    const r = await call('GET', '/shipments?page=0');
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_page' });
+    expect(calls.queries).toHaveLength(0);
+  });
+
+  it('[B2.3] GET /shipments?limit=51 returns 400 invalid_limit without querying the db', async () => {
+    const { call, calls } = await setup();
+    const r = await call('GET', '/shipments?limit=51');
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: 'invalid_limit' });
+    expect(calls.queries).toHaveLength(0);
+  });
+
+  it('[B2.3] GET /shipments?limit=0 returns 400 invalid_limit and limit=50 is accepted', async () => {
+    const { call } = await setup();
+    const bad = await call('GET', '/shipments?limit=0');
+    expect(bad.status).toBe(400);
+    expect(bad.body).toEqual({ error: 'invalid_limit' });
+    const ok = await call('GET', '/shipments?limit=50');
+    expect(ok.status).toBe(200);
+  });
+
+  it('[B2.4] [characterisation] a non-RuleError from pool.query on GET /shipments/:id returns 500 internal_error', async () => {
+    const orig = console.error;
+    console.error = () => {};
+    try {
+      const { call } = await setupFull({ pool: { async query() { throw new Error('db exploded'); } } });
+      const r = await call('GET', '/shipments/1');
+      expect(r.status).toBe(500);
+      expect(r.body).toEqual({ error: 'internal_error' });
+    } finally {
+      console.error = orig;
+    }
+  });
+
+  it('[B2.5] [characterisation] first request in a window calls redis.expire once with rl:<userId>:<minute> and 60', async () => {
+    const incrKeys = [];
+    const expires = [];
+    const redis = {
+      async incr(k) { incrKeys.push(k); return 1; },
+      async expire(k, s) { expires.push([k, s]); },
+    };
+    const { call } = await setupFull({ pool: shipmentsPool([]), redis });
+    const before = Math.floor(Date.now() / 60000);
+    const r = await call('GET', '/shipments');
+    const after = Math.floor(Date.now() / 60000);
+    expect(r.status).toBe(200);
+    expect(expires).toHaveLength(1);
+    expect(expires[0][1]).toBe(60);
+    expect(expires[0][0]).toBe(incrKeys[0]);
+    const m = /^rl:7:(\d+)$/.exec(expires[0][0]);
+    expect(m).not.toBeNull();
+    expect(Number(m[1])).toBeGreaterThanOrEqual(before);
+    expect(Number(m[1])).toBeLessThanOrEqual(after);
+  });
+
+  it('[B2.5] [characterisation] when incr returns 2 redis.expire is not called', async () => {
+    const expires = [];
+    const redis = { async incr() { return 2; }, async expire(k, s) { expires.push([k, s]); } };
+    const { call } = await setupFull({ pool: shipmentsPool([]), redis });
+    const r = await call('GET', '/shipments');
+    expect(r.status).toBe(200);
+    expect(expires).toHaveLength(0);
+  });
+
+  it('[B2.6] [characterisation] a 502 pricing_unavailable carries err.details when present', async () => {
+    const pricing = { async quote() { throw Object.assign(new Error('grpc failed'), { details: 'INVALID_ARGUMENT: bad zone' }); } };
+    const { call } = await setupFull({ pool: { async query(sql) { return { rows: /count\(\*\)/.test(sql) ? [{ n: 0 }] : [] }; } }, pricing });
+    const r = await call('POST', '/shipments', { body: validBody });
+    expect(r.status).toBe(502);
+    expect(r.body).toEqual({ error: 'pricing_unavailable', detail: 'INVALID_ARGUMENT: bad zone' });
+  });
+
+  it('[B2.6] [characterisation] a 502 pricing_unavailable falls back to err.message without details', async () => {
+    const pricing = { async quote() { throw new Error('connection refused'); } };
+    const { call } = await setupFull({ pool: { async query(sql) { return { rows: /count\(\*\)/.test(sql) ? [{ n: 0 }] : [] }; } }, pricing });
+    const r = await call('POST', '/shipments', { body: validBody });
+    expect(r.status).toBe(502);
+    expect(r.body).toEqual({ error: 'pricing_unavailable', detail: 'connection refused' });
+  });
+
+  it('[B2.7] [characterisation] POST /auth/login with an empty body returns 401 invalid_credentials', async () => {
+    const queries = [];
+    const pool = { async query(sql, params) { queries.push(params); return { rows: [] }; } };
+    const { call } = await setupFull({ pool });
+    const r = await call('POST', '/auth/login', { authHeader: undefined, body: {} });
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ error: 'invalid_credentials' });
+    expect(queries[0]).toEqual(['']);
+  });
+
+  it('[B2.7] [characterisation] POST /auth/login with no body at all returns 401 invalid_credentials', async () => {
+    const { call } = await setupFull({});
+    const r = await call('POST', '/auth/login');
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ error: 'invalid_credentials' });
+  });
+
+  it("[B2.8] [characterisation] a token sent without the 'Bearer ' prefix is still accepted", async () => {
+    const { call, token } = await setupFull({ pool: shipmentsPool([]) });
+    const r = await call('GET', '/shipments', { authHeader: token });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ shipments: [] });
+  });
+});

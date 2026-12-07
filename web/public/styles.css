@@ -22,3 +22,7 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e6ebf0; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
 
 .env-banner { margin: 0; padding: 6px 16px; background: #fff4d6; color: #6b4e00; font-size: 14px; text-align: center; }
+
+.summary { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 12px; }
+.summary li { border: 1px solid #d0d5dd; border-radius: 6px; padding: 4px 10px; font-size: 14px; }
+.summary b { margin-left: 4px; }

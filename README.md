@@ -71,6 +71,7 @@ Each service reads its configuration from the environment and **refuses to start
 - Sign in with the operator account.
 - The list shows shipments with their status; the status filter shows only shipments in that status, including **Cancelled**.
 - Booking a shipment shows its quoted price and adds it to the top of the list.
+- A summary above the list shows how many shipments there are in total and in each status (Created, Picked up, In transit, Delivered, Cancelled). It counts every shipment and **updates straight away** when you book or cancel one: booking a shipment adds 1 to Total and to Created.
 
 ## Deployments
 

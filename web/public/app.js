@@ -27,6 +27,14 @@ function showApp() {
   $('app-view').hidden = false;
   $('signout').hidden = false;
   load();
+  loadSummary();
+}
+
+// the counts per status above the list
+async function loadSummary() {
+  const { total, byStatus } = await api('/shipments/stats').catch(() => ({ total: 0, byStatus: {} }));
+  const item = (label, key, n) => `<li><span>${label}</span> <b data-status="${key}">${n ?? 0}</b></li>`;
+  $('summary').innerHTML = item('Total', 'total', total) + Object.entries(STATUS_LABEL).map(([k, label]) => item(label, k, byStatus[k])).join('');
 }
 
 async function load() {

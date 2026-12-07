@@ -1,0 +1,13 @@
+{
+  "name": "e2e",
+  "private": true,
+  "description": "End-to-end tests written by UnoCode QA",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@grpc/grpc-js": "1.12.5",
+    "@grpc/proto-loader": "0.7.13"
+  }
+}

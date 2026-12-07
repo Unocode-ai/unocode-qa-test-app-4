@@ -58,6 +58,7 @@ Each service reads its configuration from the environment and **refuses to start
 - `POST /shipments` creates a shipment with a unique `reference`. A reference that already exists is rejected with **`409`** (`reference_taken`). The price comes from the pricing service.
 - `GET /shipments?page=1&limit=20` lists shipments, newest first. **Pages start at 1**; `limit` is between 1 and 50.
 - `GET /shipments?status=cancelled` returns only shipments with that status.
+- `GET /shipments/stats` returns `{ total, byStatus }`: how many shipments there are in each status (every status is listed, with 0 when there are none).
 - Status moves forward only: `created` → `picked_up` → `in_transit` → `delivered` (`POST /shipments/:id/advance`).
 - A shipment can be cancelled (`POST /shipments/:id/cancel`) **only while it is `created`**, i.e. before pickup. Otherwise `409` (`cannot_cancel`).
 - Each user may make at most 120 requests per minute; above that, `429`.

@@ -103,6 +103,14 @@ export function createApp({ pool, redis, pricing, config, notify = async () => {
     notify(`Shipment ${rows[0].reference} booked for ${rows[0].recipient}: zone ${rows[0].zone}, ${Number(rows[0].weight_kg)} kg, $${Number(rows[0].price).toFixed(2)}`);
   }));
 
+  // counts per status, for the dashboard summary (before /shipments/:id so "stats" is not read as an id)
+  app.get('/shipments/stats', auth, handle(async (_req, res) => {
+    const { rows } = await pool.query('select status, count(*)::int as n from shipments group by status');
+    const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+    for (const r of rows) byStatus[r.status] = r.n;
+    res.json({ total: rows.reduce((t, r) => t + r.n, 0), byStatus });
+  }));
+
   app.get('/shipments/:id', auth, handle(async (req, res) => {
     const { rows } = await pool.query('select * from shipments where id = $1', [Number(req.params.id)]);
     if (!rows[0]) throw new RuleError(404, 'not_found');
